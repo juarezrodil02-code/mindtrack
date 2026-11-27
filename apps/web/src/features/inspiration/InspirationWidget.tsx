@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Sparkles, Quote, RefreshCw, Plus, Image as ImageIcon,
   Copy, Check, Maximize2, Trash2, Edit2, List, Upload,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, X
 } from 'lucide-react'
 import { CURATED_QUOTES } from './quotesData'
 import {
-  getPictures, deletePicture, getCustomQuotes, deleteCustomQuote
+  getPictures, deletePicture, getCustomQuotes, deleteCustomQuote,
+  addCustomQuote, updateCustomQuote
 } from './storage'
 import type { InspirationPicture, DailyQuote } from './types'
 import { UploadPictureModal } from './UploadPictureModal'
@@ -20,6 +21,12 @@ export function InspirationWidget() {
   const [customQuotes, setCustomQuotes] = useState<DailyQuote[]>([])
   const [quoteIndex, setQuoteIndex] = useState(0)
   const [copied, setCopied] = useState(false)
+
+  // Inline quote edit state
+  const [isEditingQuote, setIsEditingQuote] = useState(false)
+  const [draftQuoteText, setDraftQuoteText] = useState('')
+  const [draftQuoteAuthor, setDraftQuoteAuthor] = useState('')
+  const [isSavingQuote, setIsSavingQuote] = useState(false)
 
   // Carousel state
   const [carouselIndex, setCarouselIndex] = useState(0)
@@ -55,7 +62,42 @@ export function InspirationWidget() {
   const currentQuote = allQuotes[quoteIndex % allQuotes.length] || CURATED_QUOTES[0]
 
   function nextQuote() {
+    setIsEditingQuote(false)
     setQuoteIndex((prev) => (prev + 1) % allQuotes.length)
+  }
+
+  function startInlineEdit() {
+    if (!currentQuote) return
+    setDraftQuoteText(currentQuote.text)
+    setDraftQuoteAuthor(currentQuote.author || '')
+    setIsEditingQuote(true)
+  }
+
+  async function handleSaveInlineQuote(e?: React.FormEvent) {
+    e?.preventDefault()
+    if (!draftQuoteText.trim()) return
+
+    try {
+      setIsSavingQuote(true)
+      if (currentQuote?.isCustom) {
+        const updated = await updateCustomQuote(
+          currentQuote.id,
+          draftQuoteText,
+          draftQuoteAuthor,
+          currentQuote.category || 'Personal'
+        )
+        if (updated) {
+          setCustomQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)))
+        }
+      } else {
+        const created = await addCustomQuote(draftQuoteText, draftQuoteAuthor, 'Personal')
+        setCustomQuotes((prev) => [created, ...prev])
+        setQuoteIndex(0)
+      }
+      setIsEditingQuote(false)
+    } finally {
+      setIsSavingQuote(false)
+    }
   }
 
   async function handleCopyQuote() {
@@ -94,6 +136,7 @@ export function InspirationWidget() {
   }
 
   function handleSelectQuote(quote: DailyQuote) {
+    setIsEditingQuote(false)
     const idx = allQuotes.findIndex((q) => q.id === quote.id)
     if (idx !== -1) {
       setQuoteIndex(idx)
@@ -193,38 +236,109 @@ export function InspirationWidget() {
                 <RefreshCw size={14} />
               </button>
 
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={() => (isEditingQuote ? setIsEditingQuote(false) : startInlineEdit())}
+                title={isEditingQuote ? 'Cancel editing' : 'Edit quote'}
+                aria-label={isEditingQuote ? 'Cancel editing quote' : 'Edit quote'}
+              >
+                {isEditingQuote ? <X size={13} /> : <Edit2 size={13} />}
+              </button>
+
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={() => setAddQuoteModalOpen(true)}
+                title="Add your own quote"
+                aria-label="Add your own quote"
+              >
+                <Plus size={14} />
+              </button>
+
               {currentQuote?.isCustom && (
-                <>
-                  <button
-                    type="button"
-                    className="icon-btn icon-btn--sm"
-                    onClick={() => setEditingQuote(currentQuote)}
-                    title="Edit this quote"
-                    aria-label="Edit quote"
-                  >
-                    <Edit2 size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn icon-btn--sm icon-btn--danger"
-                    onClick={() => handleDeleteQuote(currentQuote.id)}
-                    title="Delete this custom quote"
-                    aria-label="Delete custom quote"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm icon-btn--danger"
+                  onClick={() => handleDeleteQuote(currentQuote.id)}
+                  title="Delete this custom quote"
+                  aria-label="Delete custom quote"
+                >
+                  <Trash2 size={13} />
+                </button>
               )}
             </div>
           </div>
 
-          <div className="quote-body">
-            <Quote size={26} className="quote-mark" />
-            <blockquote className="quote-text">
-              "{currentQuote?.text}"
-            </blockquote>
-            <p className="quote-author">— {currentQuote?.author || 'Unknown'}</p>
-          </div>
+          {isEditingQuote ? (
+            <form className="quote-inline-editor" onSubmit={handleSaveInlineQuote}>
+              <textarea
+                className="form-textarea quote-inline-textarea"
+                value={draftQuoteText}
+                onChange={(e) => setDraftQuoteText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsEditingQuote(false)
+                  }
+                }}
+                placeholder="Write your own motivational quote..."
+                rows={3}
+                autoFocus
+                required
+              />
+              <div className="quote-inline-bottom">
+                <input
+                  type="text"
+                  className="form-input quote-inline-author"
+                  value={draftQuoteAuthor}
+                  onChange={(e) => setDraftQuoteAuthor(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setIsEditingQuote(false)
+                    }
+                  }}
+                  placeholder="Author (optional)"
+                />
+                <div className="quote-inline-actions">
+                  <button
+                    type="button"
+                    className="btn btn--xs btn--ghost"
+                    onClick={() => setIsEditingQuote(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--xs btn--primary"
+                    disabled={!draftQuoteText.trim() || isSavingQuote}
+                  >
+                    <Check size={13} />
+                    {isSavingQuote ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div
+              className="quote-body quote-body--editable"
+              onClick={startInlineEdit}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  startInlineEdit()
+                }
+              }}
+              title="Click to edit or write your own quote"
+            >
+              <Quote size={26} className="quote-mark" />
+              <blockquote className="quote-text">
+                "{currentQuote?.text}"
+              </blockquote>
+              <p className="quote-author">— {currentQuote?.author || 'Unknown'}</p>
+            </div>
+          )}
 
           <div className="quote-footer">
             <span className="quote-counter">

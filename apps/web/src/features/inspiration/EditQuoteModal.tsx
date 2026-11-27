@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { X, Quote, Save } from 'lucide-react'
-import { updateCustomQuote } from './storage'
+import { updateCustomQuote, addCustomQuote } from './storage'
 import type { DailyQuote } from './types'
 
 interface Props {
@@ -31,9 +31,11 @@ export function EditQuoteModal({ quote, onClose, onSuccess }: Props) {
 
     try {
       setIsSubmitting(true)
-      const updated = await updateCustomQuote(quote.id, text, author, category)
-      if (updated) {
-        onSuccess(updated)
+      const saved = quote.isCustom
+        ? await updateCustomQuote(quote.id, text, author, category)
+        : await addCustomQuote(text, author, category)
+      if (saved) {
+        onSuccess(saved)
         onClose()
       } else {
         setError('Quote not found or could not be updated.')

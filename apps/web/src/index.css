@@ -1485,6 +1485,56 @@ body::after {
   justify-content: center;
 }
 
+.quote-body--editable {
+  cursor: text;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition);
+}
+
+.quote-body--editable:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+.quote-inline-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+  flex: 1;
+  justify-content: center;
+}
+
+.quote-inline-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 68px;
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.45;
+  padding: 8px 10px;
+}
+
+.quote-inline-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quote-inline-author {
+  flex: 1;
+  min-width: 140px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
+.quote-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .quote-mark {
   color: var(--indigo-light);
   opacity: 0.3;
