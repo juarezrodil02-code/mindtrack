@@ -15,6 +15,7 @@ import { AddQuoteModal } from './AddQuoteModal'
 import { EditQuoteModal } from './EditQuoteModal'
 import { PictureViewerModal } from './PictureViewerModal'
 import { QuotesManagerModal } from './QuotesManagerModal'
+import { ConfirmDialog } from './ConfirmDialog'
 
 export function InspirationWidget() {
   const [pictures, setPictures] = useState<InspirationPicture[]>([])
@@ -38,6 +39,7 @@ export function InspirationWidget() {
   const [editingQuote, setEditingQuote] = useState<DailyQuote | null>(null)
   const [quotesManagerOpen, setQuotesManagerOpen] = useState(false)
   const [viewingPicture, setViewingPicture] = useState<InspirationPicture | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<{ type: 'quote' | 'picture'; id: string } | null>(null)
 
   useEffect(() => {
     async function loadData() {
@@ -113,11 +115,9 @@ export function InspirationWidget() {
   }
 
   async function handleDeleteQuote(quoteId: string) {
-    if (window.confirm('Are you sure you want to delete this custom quote?')) {
-      await deleteCustomQuote(quoteId)
-      setCustomQuotes((prev) => prev.filter((q) => q.id !== quoteId))
-      setQuoteIndex(0)
-    }
+    await deleteCustomQuote(quoteId)
+    setCustomQuotes((prev) => prev.filter((q) => q.id !== quoteId))
+    setQuoteIndex(0)
   }
 
   async function handleDeletePic(id: string) {
@@ -260,7 +260,7 @@ export function InspirationWidget() {
                 <button
                   type="button"
                   className="icon-btn icon-btn--sm icon-btn--danger"
-                  onClick={() => handleDeleteQuote(currentQuote.id)}
+                  onClick={() => setConfirmDelete({ type: 'quote', id: currentQuote.id })}
                   title="Delete this custom quote"
                   aria-label="Delete custom quote"
                 >
@@ -428,9 +428,7 @@ export function InspirationWidget() {
                   className="vision-carousel-del"
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (window.confirm('Delete this picture from your vision board?')) {
-                      handleDeletePicAndReset(pictures[carouselIndex].id)
-                    }
+                    setConfirmDelete({ type: 'picture', id: pictures[carouselIndex].id })
                   }}
                   title="Delete picture"
                 >
@@ -555,6 +553,26 @@ export function InspirationWidget() {
           onClose={() => setViewingPicture(null)}
           onDelete={handleDeletePicAndReset}
           onUpdate={handleUpdatePic}
+        />
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title={confirmDelete.type === 'quote' ? 'Delete Custom Quote' : 'Delete Picture'}
+          message={
+            confirmDelete.type === 'quote'
+              ? 'Are you sure you want to delete this custom quote?'
+              : 'Delete this picture from your vision board?'
+          }
+          onCancel={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            if (confirmDelete.type === 'quote') {
+              handleDeleteQuote(confirmDelete.id)
+            } else {
+              handleDeletePicAndReset(confirmDelete.id)
+            }
+            setConfirmDelete(null)
+          }}
         />
       )}
     </section>

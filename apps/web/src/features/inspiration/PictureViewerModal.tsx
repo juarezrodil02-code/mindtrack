@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X, Trash2, Calendar, Edit2, Check } from 'lucide-react'
 import { updatePictureCaption } from './storage'
 import type { InspirationPicture } from './types'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface Props {
   picture: InspirationPicture
@@ -14,6 +15,7 @@ export function PictureViewerModal({ picture, onClose, onDelete, onUpdate }: Pro
   const [isEditing, setIsEditing] = useState(false)
   const [caption, setCaption] = useState(picture.caption || '')
   const [isSaving, setIsSaving] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   async function handleSaveCaption() {
     try {
@@ -29,10 +31,7 @@ export function PictureViewerModal({ picture, onClose, onDelete, onUpdate }: Pro
   }
 
   function handleDelete() {
-    if (window.confirm('Are you sure you want to delete this picture from your vision board?')) {
-      onDelete(picture.id)
-      onClose()
-    }
+    setConfirmDeleteOpen(true)
   }
 
   const dateFormatted = new Date(picture.createdAt).toLocaleDateString(undefined, {
@@ -123,6 +122,19 @@ export function PictureViewerModal({ picture, onClose, onDelete, onUpdate }: Pro
           />
         </div>
       </div>
+
+      {confirmDeleteOpen && (
+        <ConfirmDialog
+          title="Delete Picture"
+          message="Are you sure you want to delete this picture from your vision board?"
+          onCancel={() => setConfirmDeleteOpen(false)}
+          onConfirm={() => {
+            onDelete(picture.id)
+            setConfirmDeleteOpen(false)
+            onClose()
+          }}
+        />
+      )}
     </div>
   )
 }

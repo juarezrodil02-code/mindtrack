@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X, Quote, Plus, Edit2, Trash2, CheckCircle2, Sparkles } from 'lucide-react'
 import type { DailyQuote } from './types'
 import { CURATED_QUOTES } from './quotesData'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface Props {
   customQuotes: DailyQuote[]
@@ -23,6 +24,7 @@ export function QuotesManagerModal({
   onDelete,
 }: Props) {
   const [tab, setTab] = useState<'custom' | 'curated'>('custom')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -141,11 +143,7 @@ export function QuotesManagerModal({
                           <button
                             type="button"
                             className="icon-btn icon-btn--sm icon-btn--danger"
-                            onClick={() => {
-                              if (window.confirm('Delete this quote?')) {
-                                onDelete(q.id)
-                              }
-                            }}
+                            onClick={() => setConfirmDeleteId(q.id)}
                             title="Delete quote"
                           >
                             <Trash2 size={13} />
@@ -160,6 +158,18 @@ export function QuotesManagerModal({
           )}
         </div>
       </div>
+
+      {confirmDeleteId && (
+        <ConfirmDialog
+          title="Delete Quote"
+          message="Are you sure you want to delete this custom quote?"
+          onCancel={() => setConfirmDeleteId(null)}
+          onConfirm={() => {
+            onDelete(confirmDeleteId)
+            setConfirmDeleteId(null)
+          }}
+        />
+      )}
     </div>
   )
 }
