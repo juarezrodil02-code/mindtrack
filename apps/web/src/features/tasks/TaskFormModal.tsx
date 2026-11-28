@@ -6,8 +6,9 @@ import { TaskCreateSchema, type TaskCreate, TASK_TYPE_LABELS, type TaskType } fr
 import { useCreateTask, useUpdateTask } from './hooks'
 import { useCourses } from '@/features/courses/hooks'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTask } from '@/lib/api'
+import { fetchTask, uploadTaskAttachment } from '@/lib/api'
 import { format } from 'date-fns'
+import { TaskAttachments } from './TaskAttachments'
 
 interface Props {
   taskId?: string
@@ -25,6 +26,8 @@ export function TaskFormModal({ taskId, initialDueDate, onClose }: Props) {
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
   const [serverError, setServerError] = useState<string | null>(null)
+  // Files queued before task is created
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<TaskCreate>({
     resolver: zodResolver(TaskCreateSchema),
@@ -79,10 +82,17 @@ export function TaskFormModal({ taskId, initialDueDate, onClose }: Props) {
         estimated_minutes: estMinutes,
         notes: values.notes || null,
       }
+
       if (taskId) {
         await updateTask.mutateAsync({ id: taskId, ...payload })
       } else {
-        await createTask.mutateAsync(payload)
+        const newTask = await createTask.mutateAsync(payload)
+        // Upload any pending files now that we have a task id
+        if (pendingFiles.length > 0) {
+          await Promise.allSettled(
+            pendingFiles.map(f => uploadTaskAttachment(newTask.id, f))
+          )
+        }
       }
       onClose()
     } catch (err: any) {
@@ -146,7 +156,7 @@ export function TaskFormModal({ taskId, initialDueDate, onClose }: Props) {
 
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="tf-due" className="form-label">Due date & time</label>
+              <label htmlFor="tf-due" className="form-label">Due date &amp; time</label>
               <input id="tf-due" type="datetime-local" className="form-input" {...register('due_at')} />
             </div>
             <div className="form-group">
@@ -161,6 +171,13 @@ export function TaskFormModal({ taskId, initialDueDate, onClose }: Props) {
             <textarea id="tf-notes" className="form-textarea" rows={3}
               placeholder="Optional notes…" {...register('notes')} />
           </div>
+
+          {/* ── File Attachments ── */}
+          <TaskAttachments
+            taskId={taskId}
+            pendingFiles={pendingFiles}
+            onPendingChange={setPendingFiles}
+          />
 
           {serverError && (
             <div className="form-error" style={{ marginBottom: '1rem', color: '#f87171', fontSize: '0.875rem' }}>

@@ -9,6 +9,7 @@ type Reminder = Database['public']['Tables']['reminders']['Row']
 type Notification = Database['public']['Tables']['notifications']['Row']
 type FocusSession = Database['public']['Tables']['focus_sessions']['Row']
 type ClassMeeting = Database['public']['Tables']['class_meetings']['Row']
+type TaskAttachment = Database['public']['Tables']['task_attachments']['Row']
 
 // ─── Tasks ──────────────────────────────────────────────────────────────────
 
@@ -195,6 +196,75 @@ export async function fetchFocusSessions(days = 30) {
   return data
 }
 
+// ─── Task Attachments ────────────────────────────────────────────────────────
+
+export async function fetchTaskAttachments(taskId: string) {
+  const { data, error } = await supabase
+    .from('task_attachments')
+    .select('*')
+    .eq('task_id', taskId)
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  return data
+}
+
+export async function uploadTaskAttachment(taskId: string, file: File) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  const ext = file.name.split('.').pop() ?? 'bin'
+  const uid = crypto.randomUUID()
+  const storagePath = `${user.id}/${taskId}/${uid}.${ext}`
+
+  const { error: uploadError } = await supabase.storage
+    .from('task-attachments')
+    .upload(storagePath, file, { cacheControl: '3600', upsert: false })
+  if (uploadError) throw uploadError
+
+  const { data, error } = await supabase
+    .from('task_attachments')
+    .insert({
+      task_id: taskId,
+      file_name: file.name,
+      file_size: file.size,
+      mime_type: file.type || 'application/octet-stream',
+      storage_path: storagePath,
+    })
+    .select()
+    .single()
+  if (error) {
+    // Clean up orphaned storage file on DB error
+    await supabase.storage.from('task-attachments').remove([storagePath])
+    throw error
+  }
+  return data
+}
+
+export async function deleteTaskAttachment(attachmentId: string) {
+  // Fetch the record first to get the storage path
+  const { data: att, error: fetchErr } = await supabase
+    .from('task_attachments')
+    .select('storage_path')
+    .eq('id', attachmentId)
+    .single()
+  if (fetchErr) throw fetchErr
+
+  const { error: dbErr } = await supabase
+    .from('task_attachments')
+    .delete()
+    .eq('id', attachmentId)
+  if (dbErr) throw dbErr
+
+  await supabase.storage.from('task-attachments').remove([att.storage_path])
+}
+
+export async function getAttachmentUrl(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from('task-attachments')
+    .createSignedUrl(storagePath, 60 * 60) // 1 hour
+  if (error) throw error
+  return data.signedUrl
+}
+
 // ─── Agenda / Dashboard ──────────────────────────────────────────────────────
 
 export async function getAgenda(from: string, to: string) {
@@ -228,4 +298,4 @@ export async function deletePushSubscription(endpoint: string) {
   if (error) throw error
 }
 
-export type { Task, Course, Reminder, Notification, FocusSession, ClassMeeting }
+export type { Task, Course, Reminder, Notification, FocusSession, ClassMeeting, TaskAttachment }
