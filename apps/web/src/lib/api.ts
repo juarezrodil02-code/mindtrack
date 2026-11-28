@@ -184,6 +184,17 @@ export async function finishFocus(sessionId: string, status: 'completed' | 'aban
   return data
 }
 
+export async function fetchFocusSessions(days = 30) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await supabase
+    .from('focus_sessions')
+    .select('*')
+    .gte('started_at', since)
+    .order('started_at', { ascending: true })
+  if (error) throw error
+  return data
+}
+
 // ─── Agenda / Dashboard ──────────────────────────────────────────────────────
 
 export async function getAgenda(from: string, to: string) {

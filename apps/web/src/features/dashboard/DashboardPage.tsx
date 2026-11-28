@@ -6,6 +6,7 @@ import { useAuth } from '@/app/AuthProvider'
 import { formatDueDate } from '@/lib/dateUtils'
 import { Flame, CheckCircle2, Clock, BookOpen, TrendingUp, ArrowUpRight } from 'lucide-react'
 import { InspirationWidget } from '@/features/inspiration/InspirationWidget'
+import { StudyAnalytics } from './StudyAnalytics'
 
 export function DashboardPage() {
   const { profile } = useAuth()
@@ -79,6 +80,9 @@ export function DashboardPage() {
             <div className="stat-label">Upcoming deadlines</div>
             <span className="stat-action-hint">Open planner</span>
           </Link>
+
+          {/* Study Analytics */}
+          <StudyAnalytics tasks={tasks ?? []} timezone={tz} />
 
           {/* Upcoming deadlines */}
           <div className="dashboard-section">
